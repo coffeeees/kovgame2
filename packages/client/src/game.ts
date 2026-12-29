@@ -13,7 +13,7 @@ const INTERP_MS = 110; // 친구는 조금 늦게, 대신 부드럽게
 export class Game {
   readonly damaged = new Map<number, number>();
   readonly players = new Map<number, Friend>();
-  me: SelfView = { ack: 0, x: 0, y: 0, vy: 0, st: Stance.Air, ore: 0, gain: 0, mined: 0, firstBuy: 0 };
+  me: SelfView = { ack: 0, x: 0, y: 0, vy: 0, st: Stance.Air, ore: 0, bag: 0, load: 0, gain: 0, mined: 0, firstBuy: 0 };
   lv = newLevels();
   serverMs = 0;
   rtt = 0;
@@ -21,6 +21,7 @@ export class Game {
   pos: Vec = { x: 0, y: 0 };
   onTiles: (broken: Broken[], damaged: number[]) => void = () => {};
   onGain: (milli: number) => void = () => {};
+  onSold: (milli: number) => void = () => {};
   onBought: (k: UpgradeKey, ok: boolean) => void = () => {};
 
   private base: Body = { x: 0, y: 0, vy: 0, st: Stance.Air };
@@ -53,6 +54,9 @@ export class Game {
   get atShop() { return atShop(this.world, this.pos); }
   /** 내 자세(예측값) */
   get stance() { return this.base.st; }
+  get bagFull() { return this.me.load >= this.stats.bag * 1000; }
+  /** 배낭을 팔면 살 수 있는 것까지 */
+  get canBuySoon() { return UPGRADE_KEYS.some((k) => { const c = this.cost(k); return c !== null && this.me.ore + this.me.bag >= c * 1000; }); }
   get canBuyAny() { return UPGRADE_KEYS.some((k) => this.canBuy(k)); }
 
   buy(k: UpgradeKey): void {
@@ -87,7 +91,9 @@ export class Game {
 
     // 서버가 확인한 위치에서 아직 확인되지 않은 입력을 다시 적용한다
     const before = { ...this.base };
+    const sold = m.me.ore - this.me.ore, emptied = this.me.load > 0 && m.me.load === 0;
     this.me = m.me;
+    if (emptied && sold > 0) this.onSold(sold);
     this.base = { x: m.me.x, y: m.me.y, vy: m.me.vy, st: m.me.st };
     this.pending = this.pending.filter((c) => c.seq > m.me.ack);
     const { speed } = this.stats;

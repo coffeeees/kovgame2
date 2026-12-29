@@ -47,7 +47,7 @@ export function play(seed, policy, minutes, fixed = null, endless = false) {
   const id = room.join({ t: 'join', v: PROTOCOL, name: 'bot' }, (m) => { if (m.t === 'snap') for (const [, type] of m.broken) mix[type]++; });
   const p = room.players.get(id);
   if (fixed) p.lv = { ...fixed };
-  let seq = 0, buys = [], goal = null, ideal = 0, home = false, lastVisit = 0, away = 0, trips = 0, wait = 0, t = 0;
+  let seq = 0, buys = [], goal = null, ideal = 0, home = false, lastVisit = 0, away = 0, full = 0, trips = 0, wait = 0, t = 0;
   let next = null, planned = -1, planKey = '', idle = 0, maxIdle = 0, lastMined = 0;
   const act = (dx, dy, aim) => { room.handle(id, { t: 'in', seq: ++seq, dx, dy, aim, mine: true }); room.tick(); };
 
@@ -75,8 +75,9 @@ export function play(seed, policy, minutes, fixed = null, endless = false) {
         act(0, 0, 0);
         if (!atShop(o, p) || (wait += TICK) < 2) continue; // 상점을 열고 고르는 시간
         for (let want; (want = choose(b, p.lv, layer, policy)) && p.ore >= want.c * 1000;) {
+          const had = p.lv[want.k];
           room.handle(id, { t: 'buy', id: `b${n}-${buys.length}`, k: want.k });
-          if (choose(b, p.lv, layer, policy)?.c === want.c && p.ore >= want.c * 1000) throw new Error('살 수 있어야 하는데 거절됨');
+          if (p.lv[want.k] === had) throw new Error('살 수 있어야 하는데 거절됨');
           buys.push(t);
         }
         home = false; wait = 0; lastVisit = t; trips++;
@@ -86,10 +87,12 @@ export function play(seed, policy, minutes, fixed = null, endless = false) {
     travel();
     if (!fixed && !home) {
       const want = choose(b, p.lv, layer, policy);
-      home = !!want && p.ore >= want.c * 1000 && t - lastVisit >= (trips ? policy.visitGap : 0);
+      const packed = p.load >= statsFor(p.lv).bag * 1000;
+      if (packed) full++;
+      home = packed || (!!want && p.ore + p.bag >= want.c * 1000 && t - lastVisit >= (trips ? policy.visitGap : 0));
     }
   }
-  return { goal, mined: p.mined, buys, trips, maxIdle, away: away / t, lv: p.lv, eff: p.mined / ideal, ore: mix[Tile.Ore] / p.mined, crystal: mix[Tile.Crystal] / p.mined };
+  return { goal, full, mined: p.mined, buys, trips, maxIdle, away: away / t, lv: p.lv, eff: p.mined / ideal, ore: mix[Tile.Ore] / p.mined, crystal: mix[Tile.Crystal] / p.mined };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -98,6 +101,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const avg = (f) => runs.reduce((n, r) => n + f(r), 0) / runs.length;
     // 봇은 쉬지 않으므로 효율 100%인 모델과 비교한다. 핵은 아직 게임에 없다.
     const model = simulate({ ...b, layers: [{ ...layer, coreHp: 1 }] }, 1, { ...policy, efficiency: 1 }).minutes;
-    console.log(`${name} 구매 방식: 표층 ${layer.goalTiles}타일에 봇 ${avg((r) => (r.goal ?? NaN) / 60).toFixed(1)}분, 모델 ${model.toFixed(1)}분 | 채굴 효율 ${(avg((r) => r.eff) * 100).toFixed(0)}% | 첫 강화 ${avg((r) => r.buys[0]).toFixed(0)}초, 강화 ${avg((r) => r.buys.length).toFixed(1)}회, 상점 ${avg((r) => r.trips).toFixed(1)}번(시간의 ${(avg((r) => r.away) * 100).toFixed(0)}%) | 캔 타일 중 광석 ${(avg((r) => r.ore) * 100).toFixed(0)}%, 수정 ${(avg((r) => r.crystal) * 100).toFixed(1)}%`);
+    console.log(`${name} 구매 방식: 표층 ${layer.goalTiles}타일에 봇 ${avg((r) => (r.goal ?? NaN) / 60).toFixed(1)}분, 모델 ${model.toFixed(1)}분 | 채굴 효율 ${(avg((r) => r.eff) * 100).toFixed(0)}% | 첫 강화 ${avg((r) => r.buys[0]).toFixed(0)}초, 강화 ${avg((r) => r.buys.length).toFixed(1)}회, 상점 ${avg((r) => r.trips).toFixed(1)}번(시간의 ${(avg((r) => r.away) * 100).toFixed(0)}%, 배낭이 차서 ${avg((r) => r.full).toFixed(1)}번) | 캔 타일 중 광석 ${(avg((r) => r.ore) * 100).toFixed(0)}%, 수정 ${(avg((r) => r.crystal) * 100).toFixed(1)}%`);
   }
 }

@@ -88,6 +88,7 @@ export class Scene {
   private trauma = 0;
   private gain = 0;
   private gainAt = 0;
+  private fullAt = 0;
   private time = 0;
   zoom = 3;
   private app: Application;
@@ -129,6 +130,7 @@ export class Scene {
     if (broken.some(([i]) => i % o.w === ropeX(o))) this.drawRope();
     // 한꺼번에 많이 부서지면 타일당 파편을 줄여 총량을 묶는다
     const per = this.particles.amount(Math.min(9, 90 / broken.length));
+    const full = this.game.bagFull;
     let mine = 0, gem = false;
     for (const [i, type, by] of broken) {
       this.tiles.touch(i, true);
@@ -136,11 +138,13 @@ export class Scene {
       for (let n = 0; n < per; n++) this.particles.add(x + rnd(0.7), y + rnd(0.7), rnd(9), rnd(8) - 2, n % 3 ? color : tileColor(o, Tile.Rock, y), 2 + Math.floor(Math.random() * 3), 0.35 + Math.random() * 0.4, { g: 22 });
       const own = by === this.game.id;
       if (own) { mine++; gem ||= type === Tile.Crystal; }
+      if (own && full) continue; // 담기지 않으니 날아오지도 않는다
       const bits = type === Tile.Rock ? 1 : type === Tile.Ore ? 3 : 5;
       for (let n = 0; n < Math.min(bits, Math.ceil(60 / broken.length)); n++)
         this.particles.add(x + rnd(0.4), y + rnd(0.4), rnd(10), rnd(10), type === Tile.Rock ? 0xe8c48c : color, type === Tile.Rock ? 2 : 3, 1.2, { home: () => this.at(by), done: own ? sound.pickup : null, add: type !== Tile.Rock });
     }
     if (!mine) return;
+    if (full && this.time > this.fullAt) { this.fullAt = this.time + 1.5; this.float('배낭 가득!', this.game.pos.x, this.game.pos.y - 1.5); sound.deny(); }
     sound.crack();
     if (gem) sound.crystal();
     this.trauma = Math.min(1, this.trauma + 0.12 + mine * 0.03 + (gem ? 0.25 : 0));
@@ -161,6 +165,11 @@ export class Scene {
     const f = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     f.text.text = text; f.text.visible = true; f.life = 0.9; f.vy = 2.2;
     f.text.position.set(x * PX, y * PX);
+  }
+
+  sold(milli: number): void {
+    this.float(`판매 +${num(Math.floor(milli / 1000))}`, this.game.pos.x, this.game.pos.y - 2);
+    for (let n = this.particles.amount(18); n > 0; n--) this.particles.add(this.game.pos.x, this.game.pos.y - 0.4, rnd(4), -3 - Math.random() * 6, 0xffd95e, 3, 0.7, { g: 20 });
   }
 
   burst(): void { // 강화했을 때

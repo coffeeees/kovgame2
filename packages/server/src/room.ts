@@ -10,7 +10,7 @@ interface Player {
   id: number; slot: number; name: string; send: (m: ServerMsg) => void;
   x: number; y: number; vy: number; st: number; aim: number; mine: boolean;
   queue: Cmd[]; lastSeq: number; ack: number; budget: number; lastInputTick: number;
-  cooldown: number; ore: number; gain: number; lv: Levels;
+  cooldown: number; ore: number; bag: number; load: number; gain: number; lv: Levels;
   results: Map<string, { ok: boolean; k: UpgradeKey }>;
   joinTick: number; mined: number; firstBuy: number;
 }
@@ -55,7 +55,7 @@ export class Room {
     this.players.set(id, {
       id, slot, name: cleanName(m.name), send, ...spawnPoint(this.world, slot), vy: 0, st: Stance.Air, aim: Math.PI / 2, mine: false,
       queue: [], lastSeq: 0, ack: 0, budget: 1, lastInputTick: this.tickNo,
-      cooldown: 0, ore: 0, gain: 0, lv: newLevels(), results: new Map(),
+      cooldown: 0, ore: 0, bag: 0, load: 0, gain: 0, lv: newLevels(), results: new Map(),
       joinTick: this.tickNo, mined: 0, firstBuy: 0,
     });
     let bin = '';
@@ -116,6 +116,7 @@ export class Room {
       if (this.tickNo - p.lastInputTick > INPUT_TIMEOUT_TICKS) p.mine = false;
       p.cooldown = Math.max(0, p.cooldown - TICK);
       if (p.mine) this.mine(p, s);
+      if (p.load && atShop(this.world, p)) { p.ore += p.bag; p.bag = p.load = 0; } // 상점에 오면 배낭을 비워 판다
     }
     this.lastMs = performance.now() - t0;
     this.broadcast();
@@ -149,18 +150,26 @@ export class Room {
     this.share(tileReward(type), d.by, p);
   }
 
-  /** 기여한 비율로 나누고, 나머지는 마지막에 부순 사람에게 준다. 합계는 항상 보상과 같다. */
+  /** 기여한 비율로 나누고, 나머지는 마지막에 부순 사람에게 준다. 배낭에 자리가 있으면 합계는 항상 보상과 같다. */
   private share(reward: number, by: Map<number, number>, last: Player): void {
     const here = [...by].filter(([id]) => this.players.has(id));
     const total = here.reduce((n, [, v]) => n + v, 0);
-    let left = reward;
+    let left = reward, room = 1000; // 타일 하나는 배낭 한 칸(1000)
     for (const [id, v] of here) {
       if (id === last.id) continue;
       const part = Math.floor((reward * v) / total);
-      const p = this.players.get(id)!;
-      p.ore += part; p.gain += part; left -= part;
+      const size = Math.floor((1000 * v) / total);
+      this.store(this.players.get(id)!, part, size);
+      left -= part; room -= size;
     }
-    last.ore += left; last.gain += left;
+    this.store(last, left, room);
+  }
+
+  /** 자리가 모자라면 들어가는 만큼만 담고 나머지는 버려진다 */
+  private store(p: Player, value: number, size: number): void {
+    const free = statsFor(p.lv).bag * 1000 - p.load;
+    if (free < size) { value = Math.floor((value * free) / size); size = free; }
+    p.bag += value; p.gain += value; p.load += size;
   }
 
   private damagedView(i: number): Damaged {
@@ -174,7 +183,7 @@ export class Room {
     for (const p of this.players.values()) {
       p.send({
         t: 'snap', rev: this.rev, players, broken: this.broken, damaged, ms: round(this.lastMs),
-        me: { ack: p.ack, x: p.x, y: p.y, vy: p.vy, st: p.st, ore: p.ore, gain: p.gain, mined: p.mined, firstBuy: p.firstBuy },
+        me: { ack: p.ack, x: p.x, y: p.y, vy: p.vy, st: p.st, ore: p.ore, bag: p.bag, load: p.load, gain: p.gain, mined: p.mined, firstBuy: p.firstBuy },
       });
       p.gain = 0;
     }

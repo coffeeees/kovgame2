@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PROTOCOL, SURFACE_Y, Tile, tileHp, tileReward, upgradeCost, type ServerMsg } from '@deepmine/shared';
+import { PROTOCOL, SURFACE_Y, Tile, spawnPoint, statsFor, tileHp, tileReward, upgradeCost, type ServerMsg } from '@deepmine/shared';
 import { Room, cleanName } from '../src/room.ts';
 
 type Snap = Extract<ServerMsg, { t: 'snap' }>;
@@ -33,7 +33,8 @@ test('T06: 셋이 같은 광석을 캐면 한 번만 부서지고, 보상 합계
   assert.equal(room.world.tiles[i], Tile.Empty);
   const breaks = ps[0].snaps().flatMap((s) => s.broken).filter((b) => b[0] === i);
   assert.equal(breaks.length, 1);
-  const ore = ps.map((p) => p.p().ore);
+  const ore = ps.map((p) => p.p().bag);
+  assert.equal(ps.reduce((n, p) => n + p.p().load, 0), 1000);
   assert.equal(ore.reduce((a, b) => a + b), tileReward(Tile.Crystal));
   // 순서대로 때리며, 마지막 타격은 남은 만큼만 기여로 친다
   const hp = tileHp(Tile.Crystal), dealt = [0, 0, 0];
@@ -67,7 +68,34 @@ test('T08/T09: 구매는 산 사람만 바꾸고, 부족하면 거절, 같은 �
   for (let n = 0; n < 5; n++) a.raw({ t: 'buy', id: `y${n}`, k: 'power' });
   assert.equal(a.p().lv.power, 2);
   assert.equal(a.p().ore, 0);
-  assert.deepEqual(b.p().lv, { power: 0, rate: 0, area: 0, speed: 0 });
+  assert.deepEqual(b.p().lv, { power: 0, rate: 0, area: 0, speed: 0, bag: 0 });
+});
+
+test('배낭: 가득 차면 더 담기지 않고, 상점에 오면 팔려 돈이 된다', () => {
+  const room = new Room(3);
+  const a = join(room), cap = statsFor(a.p().lv).bag;
+  Object.assign(a.p(), { x: 40.5 }); a.p().lv.power = 30; a.p().lv.area = 3;
+  for (let t = 0; t < 400; t++) { a.send({ mine: true }); room.tick(); }
+  assert.ok(a.p().mined > cap);
+  assert.equal(a.p().load, cap * 1000);
+  assert.equal(a.p().ore, 0);
+  const worth = a.p().bag;
+  assert.equal(a.snaps().reduce((n, s) => n + s.me.gain, 0), worth); // 넘친 광물은 번 것으로 치지 않는다
+  a.raw({ t: 'buy', id: 'b', k: 'bag' });
+  assert.equal(a.p().lv.bag, 0); // 배낭 속 광물로는 못 산다
+  Object.assign(a.p(), { ...spawnPoint(room.world, 0) });
+  a.send(); room.tick();
+  assert.deepEqual([a.p().ore, a.p().bag, a.p().load], [worth, 0, 0]);
+});
+
+test('배낭: 자리가 반 칸 남으면 값도 반만 담긴다', () => {
+  const room = new Room(1);
+  const a = join(room);
+  stage(room, [a], Tile.Crystal);
+  a.p().load = statsFor(a.p().lv).bag * 1000 - 500;
+  a.p().lv.power = 40;
+  a.send({ mine: true }); a.send({ mine: true }); room.tick(); room.tick();
+  assert.equal(a.p().bag, tileReward(Tile.Crystal) / 2);
 });
 
 test('상점 밖에서는 살 수 없다', () => {
@@ -145,7 +173,7 @@ test('이름 정리', () => {
 test('성능: 4명이 최대 강화로 캘 때 평균 틱 5ms 이하', () => {
   const room = new Room(8);
   const ps = [1, 2, 3, 4].map(() => join(room));
-  for (const p of ps) p.p().lv = { power: 40, rate: 14, area: 7, speed: 9 };
+  for (const p of ps) p.p().lv = { power: 40, rate: 14, area: 7, speed: 9, bag: 10 };
   let ms = 0;
   for (let t = 0; t < 600; t++) {
     ps.forEach((p, k) => p.send({ mine: true, dy: t % 100 < 50 ? 1 : 0, dx: (k + Math.floor(t / 50)) % 2 ? 1 : -1, aim: t / 40 % 3 }));

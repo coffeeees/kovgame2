@@ -14,8 +14,12 @@ kbd { font: inherit; font-size: 15px; background: var(--line); padding: 1px 7px;
 h2 { font-size: 24px; }
 #bank { position: absolute; left: 16px; top: 16px; padding: 12px 20px; min-width: 230px; }
 #ore { font-size: 40px; font-weight: 700; line-height: 1.1; color: var(--gold); font-variant-numeric: tabular-nums; }
-#bank span { margin-right: 16px; } #rate { color: #9fd67c; } #depth { color: var(--dim); }
-#crew { position: absolute; left: 16px; top: 118px; padding: 8px 14px; }
+#bank > div:last-child span { margin-right: 16px; }
+#bag { position: relative; height: 28px; margin: 6px 0; background: var(--line); border: 3px solid var(--line); }
+#bagFill { height: 100%; width: 0; background: #a06a42; } #bag.full #bagFill { background: #d9503f; }
+#bagText { position: absolute; inset: 0; padding: 0 8px; font-size: 16px; line-height: 22px; white-space: nowrap; }
+ #rate { color: #9fd67c; } #depth { color: var(--dim); }
+#crew { position: absolute; left: 16px; top: 156px; padding: 8px 14px; }
 #crew div { display: flex; align-items: center; gap: 8px; }
 #crew i { font-style: normal; font-size: 15px; color: var(--line); font-weight: 700; padding: 0 5px; }
 #shop { position: absolute; right: 16px; top: 16px; width: 332px; padding: 14px; pointer-events: auto; }

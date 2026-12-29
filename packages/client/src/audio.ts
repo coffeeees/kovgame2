@@ -54,5 +54,6 @@ export const sound = {
   },
   crystal() { if (ready('crystal', 0.1)) [880, 1318, 1760].forEach((f, i) => tone('triangle', f, f, 0.3, 0.16, i * 0.06)); },
   upgrade() { if (ready('up', 0.05)) [392, 523, 659, 784].forEach((f, i) => tone('square', f, f, 0.12, 0.08, i * 0.055)); },
+  sell() { if (ready('sell', 0.2)) [988, 1319, 1319, 1568].forEach((f, i) => tone('square', f, f, 0.08, 0.06, i * 0.07)); },
   deny() { if (ready('deny', 0.12)) tone('square', 150, 110, 0.12, 0.08); },
 };

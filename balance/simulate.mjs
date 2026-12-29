@@ -11,7 +11,7 @@ export const PLAYERS = {
   능숙: { efficiency: 0.75, visitGap: 45, pick: 'best' },
   느긋: { efficiency: 0.55, visitGap: 80, pick: 'cheapest' },
 };
-const KEYS = ['power', 'rate', 'area', 'speed'];
+const KEYS = ['power', 'rate', 'area', 'speed', 'bag'];
 
 export const stats = (b, lv) => statsFor(lv, b);
 export const cost = (b, k, level) => upgradeCost(k, level, b);
@@ -36,8 +36,14 @@ export function throughput(b, lv, layer, efficiency) {
   return { tiles, income: tiles * reward };
 }
 
+/** 배낭이 차서 상점에 다녀오는 시간까지 넣은 초당 수입 */
+export function earning(b, lv, layer, efficiency) {
+  const s = stats(b, lv), { tiles, income } = throughput(b, lv, layer, efficiency), fill = s.bag / tiles;
+  return (income * fill) / (fill + tripSeconds(s.speed));
+}
+
 export function choose(b, lv, layer, player) {
-  const { income } = throughput(b, lv, layer, player.efficiency);
+  const income = earning(b, lv, layer, player.efficiency);
   const open = KEYS.filter((k) => lv[k] < b.upgrades[k].maxLevel);
   let best = null;
   for (const k of open) {
@@ -49,7 +55,7 @@ export function choose(b, lv, layer, player) {
       let total = 0;
       for (let n = 1; n <= 3 && lv[k] + n <= b.upgrades[k].maxLevel; n++) {
         total += cost(b, k, lv[k] + n - 1);
-        const gain = throughput(b, { ...lv, [k]: lv[k] + n }, layer, player.efficiency).income - income;
+        const gain = earning(b, { ...lv, [k]: lv[k] + n }, layer, player.efficiency) - income;
         if (gain > 1e-9) score = Math.min(score, total / income + total / gain);
       }
     }
@@ -62,25 +68,29 @@ export function choose(b, lv, layer, player) {
 export const tripSeconds = (speed) => 20 / (speed * 1.7) + 20 / 15 + 16 / speed + 4;
 
 export function simulate(b, party, player, dt = 0.5) {
-  const lv = { power: 0, rate: 0, area: 0, speed: 0 };
+  const lv = { power: 0, rate: 0, area: 0, speed: 0, bag: 0 };
   const scale = b.partyGoalScale[party - 1];
-  let t = 0, money = 0, lastVisit = -999, away = 0;
+  let t = 0, money = 0, load = 0, lastVisit = -999, away = 0;
   const buys = [], visits = [], layers = [];
   for (const layer of b.layers) {
     const start = t, firstBuy = buys.length;
     let tiles = 0, core = layer.coreHp * scale, now = null, want = null;
     while (core > 0 && t < 36000) {
       if (!now) { now = throughput(b, lv, layer, player.efficiency); want = choose(b, lv, layer, player); }
-      if (want && money >= want.c && t - lastVisit >= player.visitGap) {
+      const space = stats(b, lv).bag;
+      if (load >= space || (want && money >= want.c && t - lastVisit >= player.visitGap)) {
         const trip = tripSeconds(stats(b, lv).speed);
-        t += trip; away += trip; lastVisit = t; visits.push(t);
+        t += trip; away += trip; lastVisit = t; visits.push(t); load = 0;
         for (; want && money >= want.c; want = choose(b, lv, layer, player)) { money -= want.c; lv[want.k]++; buys.push(t); }
         now = null;
         continue;
       }
       if (tiles < layer.goalTiles * scale) {
-        tiles += now.tiles * party * dt;
-        money += now.income * dt;
+        // 배낭이 차는 순간까지만 담는다
+        const part = Math.min(dt, (space - load) / now.tiles);
+        tiles += now.tiles * party * part;
+        money += now.income * part;
+        load = part < dt ? space : load + now.tiles * part;
       } else {
         const s = stats(b, lv);
         core -= s.power * s.rate * party * player.efficiency * dt;
@@ -89,7 +99,7 @@ export function simulate(b, party, player, dt = 0.5) {
     }
     layers.push({ name: layer.name, minutes: (t - start) / 60, tiles: Math.round(tiles), buys: buys.length - firstBuy, lv: { ...lv }, stats: stats(b, lv) });
   }
-  const gaps = visits.slice(1).map((x, i) => x - visits[i]);
+  const gaps = buys.slice(1).map((x, i) => x - buys[i]);
   return { minutes: t / 60, layers, buys, visits, away: away / t, maxGap: Math.max(0, ...gaps) / 60, lv };
 }
 
@@ -98,6 +108,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   for (const [name, p] of Object.entries(PLAYERS)) for (let n = 1; n <= b.partyGoalScale.length; n++) {
     const r = simulate(b, n, p);
     const L = r.lv;
-    console.log(`${name} ${n}인: ${Math.round(r.minutes)}분 | 지층별 ${r.layers.map((l) => l.minutes.toFixed(0)).join('/')}분 | 구매 ${r.layers.map((l) => l.buys).join('/')} | 첫 강화 ${r.buys[0].toFixed(0)}초, 상점 ${r.visits.length}번(시간의 ${(r.away * 100).toFixed(0)}%) | 최장 구매 간격 ${r.maxGap.toFixed(1)}분 | 최종 레벨 ${L.power}/${L.rate}/${L.area}/${L.speed} | 타일 ${r.layers.map((l) => l.tiles).join('/')}`);
+    console.log(`${name} ${n}인: ${Math.round(r.minutes)}분 | 지층별 ${r.layers.map((l) => l.minutes.toFixed(0)).join('/')}분 | 구매 ${r.layers.map((l) => l.buys).join('/')} | 첫 강화 ${r.buys[0].toFixed(0)}초, 상점 ${r.visits.length}번(시간의 ${(r.away * 100).toFixed(0)}%) | 최장 구매 간격 ${r.maxGap.toFixed(1)}분 | 최종 레벨 ${L.power}/${L.rate}/${L.area}/${L.speed}/${L.bag} | 타일 ${r.layers.map((l) => l.tiles).join('/')}`);
   }
 }

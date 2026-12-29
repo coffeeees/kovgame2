@@ -9,6 +9,7 @@ const LABEL: Record<UpgradeKey, [string, (v: number) => string, string]> = {
   rate: ['채굴 속도', (v) => v.toFixed(1), '회/초'],
   area: ['굴착 범위', (v) => String(v), '칸'],
   speed: ['이동 속도', (v) => v.toFixed(1), '칸/초'],
+  bag: ['배낭 크기', num, '칸'],
 };
 /** 바뀐 때만 DOM을 건드린다 */
 const text = (e: Element, s: string) => { if (e.textContent !== s) e.textContent = s; };
@@ -56,6 +57,10 @@ export class Ui {
     const a = this.earned[0], sec = (now - a.at) / 1000;
     const rate = sec > 0.5 ? (this.total - a.v) / 1000 / sec : 0;
     text($('ore'), num(g.me.ore / 1000));
+    const cap = g.stats.bag, full = g.bagFull;
+    $('bagFill').style.width = `${Math.min(100, g.me.load / cap / 10)}%`;
+    $('bag').classList.toggle('full', full);
+    text($('bagText'), full ? `배낭 가득 ${num(cap)}칸` : `배낭 ${num(Math.floor(g.me.load / 1000))}/${num(cap)}칸`);
     text($('rate'), `초당 +${rate < 10 ? rate.toFixed(1) : num(rate)}`);
     text($('depth'), `깊이 ${Math.max(0, Math.floor(g.pos.y - SURFACE_Y + 1))}m`);
     for (const k of UPGRADE_KEYS) {
@@ -68,10 +73,10 @@ export class Ui {
     }
     const here = g.atShop, tab = $<HTMLButtonElement>('shopTab');
     if (this.open && !here) this.toggle(false);
-    tab.hidden = this.open || (!here && !g.canBuyAny);
+    tab.hidden = this.open || (!here && !g.canBuySoon && !full);
     tab.disabled = !here;
-    tab.classList.toggle('can', g.canBuyAny);
-    text(tab, here ? '상점 열기 E' : '↑ 지상 상점에서 강화할 수 있어요');
+    tab.classList.toggle('can', here ? g.canBuyAny : true);
+    text(tab, here ? '상점 열기 E' : full ? '↑ 배낭이 가득 찼어요. 상점에서 비우세요' : '↑ 지상 상점에서 강화할 수 있어요');
     const crew = [...g.players.values()].sort((x, y) => x.view.slot - y.view.slot);
     const key = crew.map((f) => `${f.view.slot}${f.view.name}`).join('|');
     if ($('crew').dataset.key !== key) {
@@ -86,9 +91,9 @@ export class Ui {
     }
     text($('hint'), g.me.mined < 1 && here ? 'A로 왼쪽 갱도까지 가서 S로 내려가세요'
       : g.me.mined < 3 ? '마우스로 겨누고 왼쪽 버튼을 누르고 있으면 채굴'
-      : this.bought ? '' : this.open ? (g.canBuyAny ? '숫자키 1~4나 클릭으로 강화하세요' : '')
+      : this.bought ? '' : this.open ? (g.canBuyAny ? '숫자키 1~5나 클릭으로 강화하세요' : '')
       : here && g.canBuyAny ? 'E를 눌러 상점을 여세요'
-      : g.canBuyAny ? 'W로 벽이나 로프를 타고 올라가 상점에 들르세요'
+      : g.canBuySoon || full ? 'W로 올라가 상점에 가면 광물이 자동으로 팔려요'
       : g.me.mined < 9 ? '벽에 붙어 W를 누르면 올라가고, 벽 쪽을 누르고 있으면 매달려요' : '');
   }
 }

@@ -72,6 +72,7 @@ async function play(link: Link, welcome: Extract<ServerMsg, { t: 'welcome' }>): 
   const ui = new Ui(game, buy);
   const gained = game.onGain;
   game.onGain = (g) => { gained(g); ui.gained(g); };
+  game.onSold = (v) => { sound.sell(); scene.sold(v); };
   game.onBought = (k, ok) => { if (ok) { sound.upgrade(); ui.flash(k); scene.burst(); } else sound.deny(); };
 
   // --- 입력
@@ -85,7 +86,7 @@ async function play(link: Link, welcome: Extract<ServerMsg, { t: 'welcome' }>): 
     if (e.code === 'F3') { e.preventDefault(); $('dev').hidden = !$('dev').hidden; }
     if (e.repeat) return;
     if (e.code === 'KeyE') ui.toggle();
-    const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+    const n = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
     if (n && ui.open) buy(UPGRADE_KEYS[Number(n[1]) - 1]);
     if (/^Arrow|^Space$/.test(e.code)) e.preventDefault();
     keys.add(e.code);

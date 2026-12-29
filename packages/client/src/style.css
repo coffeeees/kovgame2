@@ -1,0 +1,42 @@
+@font-face { font-family: G; src: url('galmuri/dist/Galmuri11.woff2'); }
+@font-face { font-family: G; font-weight: 700; src: url('galmuri/dist/Galmuri11-Bold.woff2'); }
+:root { color-scheme: dark; --ink: #f6e7c8; --dim: #c7a27c; --gold: #ffd95e; --go: #6fb84f; --line: #150c0a; --box: #3a241b; --rim: #6b4530; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #1c1210; color: var(--ink); font: 18px/1.35 G, sans-serif; user-select: none; word-break: keep-all; }
+[hidden] { display: none !important; }
+#view, #view canvas { position: fixed; inset: 0; display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+.box { background: var(--box); border: 4px solid var(--line); box-shadow: inset 0 0 0 3px var(--rim); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+kbd { font: inherit; font-size: 15px; background: var(--line); padding: 1px 7px; color: var(--dim); }
+h2 { font-size: 24px; }
+#bank { position: absolute; left: 16px; top: 16px; padding: 12px 20px; min-width: 230px; }
+#ore { font-size: 40px; font-weight: 700; line-height: 1.1; color: var(--gold); font-variant-numeric: tabular-nums; }
+#bank span { margin-right: 16px; } #rate { color: #9fd67c; } #depth { color: var(--dim); }
+#crew { position: absolute; left: 16px; top: 118px; padding: 8px 14px; }
+#crew div { display: flex; align-items: center; gap: 8px; }
+#crew i { font-style: normal; font-size: 15px; color: var(--line); font-weight: 700; padding: 0 5px; }
+#shop { position: absolute; right: 16px; top: 16px; width: 332px; padding: 14px; pointer-events: auto; }
+#shop h2 { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.up { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; text-align: left; margin-top: 8px; padding: 10px 12px; background: #4d3022; border: 4px solid var(--line); color: var(--ink); }
+.up b { font-size: 20px; white-space: nowrap; } .up kbd { margin-right: 7px; } .up small { font-size: 16px; color: var(--dim); }
+.up .cost { grid-row: span 2; align-self: center; font-weight: 700; padding: 5px 9px; background: #6b5a50; color: #241712; border: 3px solid var(--line); min-width: 76px; text-align: center; }
+.up.can { background: #63402c; } .up.can .cost { background: var(--go); }
+.up.can:hover { background: #7a5138; } .up:active { transform: translateY(2px); }
+.up.hit { animation: hit .35s; } @keyframes hit { 0% { background: var(--gold); } }
+#shopTab { position: absolute; right: 16px; top: 16px; padding: 10px 16px; pointer-events: auto; color: var(--ink); }
+#shopTab.can { background: var(--go); color: var(--line); }
+#hint { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); background: #150c0ae0; padding: 10px 20px; font-size: 20px; text-align: center; }
+#hint:empty { display: none; }
+#dev { position: absolute; left: 16px; bottom: 16px; font: 13px/1.5 ui-monospace, monospace; background: #000b; padding: 8px 12px; }
+#join, #menu, #lost { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 28px 32px; width: 400px; max-width: calc(100vw - 24px); display: grid; gap: 12px; }
+#join h1 { font-size: 48px; line-height: 1; color: var(--gold); } #join p { color: var(--dim); }
+#join input { background: var(--line); border: 0; padding: 12px 14px; font-size: 20px; width: 100%; }
+#join button, #menu button, #lost button { background: var(--go); color: var(--line); border: 4px solid var(--line); padding: 12px; font-size: 22px; font-weight: 700; }
+#join #error { color: #ff9a7a; } #error:empty { display: none; }
+#menu { grid-template-columns: auto 1fr; align-items: center; } #menu h2, #menu button { grid-column: 1 / -1; }
+#menu select { background: var(--line); border: 0; padding: 8px; } #menu input[type=checkbox] { width: 24px; height: 24px; justify-self: start; accent-color: var(--go); } #menu input[type=range] { accent-color: var(--go); }
+@media (max-width: 760px) { #shop { width: 250px; } .up b { font-size: 18px; } }
+@media (prefers-reduced-motion: reduce) { .up.hit { animation: none; } }

@@ -1,0 +1,29 @@
+{
+  "name": "deep-mine",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:server": "node --watch packages/server/src/main.ts",
+    "dev:client": "npm run dev -w @deepmine/client",
+    "build": "npm run build -w @deepmine/client",
+    "build:solo": "npm run build:solo -w @deepmine/client",
+    "start": "npm run build && node packages/server/src/main.ts",
+    "start:lan": "npm run build && node packages/server/src/main.ts --lan",
+    "typecheck": "tsc -p .",
+    "test": "node --test \"packages/*/test/*.test.ts\" \"balance/*.test.mjs\"",
+    "balance": "node balance/simulate.mjs",
+    "bot": "node balance/bot.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

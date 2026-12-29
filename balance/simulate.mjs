@@ -1,39 +1,42 @@
 // 강화 수치로 예상 플레이타임을 계산한다. 실행: node balance/simulate.mjs
-// 근사 모델: 탐색·메뉴 조작에 쓰는 시간은 efficiency 하나로 뭉뚱그린다.
+// 근사 모델: 쉬지 않고 정확히 움직이는 봇에 비해 사람이 얼마나 느린지는 efficiency 하나로 뭉뚱그린다.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { statsFor, upgradeCost } from '../packages/shared/src/balance.ts';
 
 export const loadBalance = () =>
   JSON.parse(readFileSync(new URL('./balance.json', import.meta.url), 'utf8'));
 
 export const PLAYERS = {
-  능숙: { efficiency: 0.7, buyDelay: 3, pick: 'best' },
-  느긋: { efficiency: 0.58, buyDelay: 12, pick: 'cheapest' },
+  능숙: { efficiency: 0.75, buyDelay: 3, pick: 'best' },
+  느긋: { efficiency: 0.55, buyDelay: 12, pick: 'cheapest' },
 };
 const KEYS = ['power', 'rate', 'area', 'speed'];
 
-export function stats(b, lv) {
-  const u = b.upgrades;
-  const grow = (k) => Math.min(u[k].cap ?? Infinity, u[k].base * u[k].effectGrowth ** lv[k]);
-  return { power: grow('power'), rate: grow('rate'), speed: grow('speed'), area: u.area.steps[lv.area] };
-}
-export const cost = (b, k, level) =>
-  Math.ceil(b.upgrades[k].baseCost * b.upgrades[k].costGrowth ** level);
+export const stats = (b, lv) => statsFor(lv, b);
+export const cost = (b, k, level) => upgradeCost(k, level, b);
 
-// 초당 파괴 타일 수와 초당 자원
+// 사람은 보이는 광석을 골라 캐지만, 범위가 넓을수록 주변 암반도 함께 캔다.
+// 아래 두 식의 계수는 실제 규칙으로 움직이는 봇을 72가지 강화 상태에서 재어 맞췄다(오차 약 11%).
+export function minedMix(area) {
+  const ore = 0.59 * area ** -0.39, crystal = 0.062 * area ** -0.28;
+  return { rock: 1 - ore - crystal, ore, crystal };
+}
+
+// 초당 파괴 타일 수와 초당 자원. efficiency는 봇 대비 비율이다.
 export function throughput(b, lv, layer, efficiency) {
-  const s = stats(b, lv);
+  const s = stats(b, lv), mix = minedMix(s.area);
   let hits = 0, reward = 0;
-  for (const t of Object.values(b.tileMix)) {
-    hits += t.share * Math.ceil((layer.hp * t.hp) / s.power - 1e-9);
-    reward += t.share * layer.reward * t.reward;
+  for (const [k, t] of Object.entries(b.tileMix)) {
+    hits += mix[k] * Math.ceil((layer.hp * t.hp) / s.power - 1e-9);
+    reward += mix[k] * layer.reward * t.reward;
   }
-  const seconds = hits / s.rate + Math.sqrt(s.area) / s.speed; // 한 묶음을 부수고 전진
-  const tiles = (s.area / seconds) * efficiency;
+  const seconds = Math.max(hits / s.rate, (0.6 * Math.sqrt(s.area)) / s.speed); // 부수면서 전진한다
+  const tiles = 0.85 * (s.area / seconds) * efficiency;
   return { tiles, income: tiles * reward };
 }
 
-function choose(b, lv, layer, player, income) {
+export function choose(b, lv, layer, player, income) {
   const open = KEYS.filter((k) => lv[k] < b.upgrades[k].maxLevel);
   let best = null;
   for (const k of open) {

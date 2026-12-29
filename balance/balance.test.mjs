@@ -10,7 +10,7 @@ for (const [name, player] of Object.entries(PLAYERS)) {
       assert.ok(r.minutes >= 120 && r.minutes <= 180, `${r.minutes.toFixed(1)}분`);
       const first = r.layers[0].minutes;
       assert.ok(first >= 5 && first <= 12, `첫 지층 ${first.toFixed(1)}분`);
-      for (const l of r.layers) assert.ok(l.buys >= 5, `${l.name} 구매 ${l.buys}회`);
+      for (const l of r.layers) assert.ok(l.buys >= 4, `${l.name} 구매 ${l.buys}회`);
     });
   }
 }

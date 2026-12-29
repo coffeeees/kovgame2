@@ -1,22 +1,22 @@
 {
-  "partyGoalScale": [1, 1.8, 2.6, 3.4],
+  "partyGoalScale": [1, 1.95, 2.9, 3.8],
   "tileMix": {
     "rock": { "share": 0.86, "hp": 1, "reward": 1 },
     "ore": { "share": 0.12, "hp": 1.6, "reward": 4 },
     "crystal": { "share": 0.02, "hp": 2.5, "reward": 12 }
   },
   "upgrades": {
-    "power": { "base": 1, "effectGrowth": 1.22, "baseCost": 10, "costGrowth": 1.4, "maxLevel": 40 },
-    "rate": { "base": 3, "effectGrowth": 1.1, "cap": 12, "baseCost": 20, "costGrowth": 2.6, "maxLevel": 14 },
-    "area": { "steps": [1, 2, 3, 5, 7, 9, 12, 16], "baseCost": 60, "costGrowth": 5.5, "maxLevel": 7 },
-    "speed": { "base": 5, "effectGrowth": 1.08, "cap": 10, "baseCost": 30, "costGrowth": 4.4, "maxLevel": 9 }
+    "power": { "base": 1, "effectGrowth": 1.22, "baseCost": 25, "costGrowth": 1.36, "maxLevel": 40 },
+    "rate": { "base": 3, "effectGrowth": 1.1, "cap": 12, "baseCost": 40, "costGrowth": 2.5, "maxLevel": 14 },
+    "area": { "steps": [1, 2, 3, 5, 7, 9, 12, 16], "baseCost": 120, "costGrowth": 5.25, "maxLevel": 7 },
+    "speed": { "base": 5, "effectGrowth": 1.08, "cap": 10, "baseCost": 60, "costGrowth": 4.15, "maxLevel": 9 }
   },
   "layers": [
-    { "name": "표층", "hp": 3, "reward": 1, "goalTiles": 1000, "coreHp": 600 },
-    { "name": "암반대", "hp": 15, "reward": 4, "goalTiles": 4200, "coreHp": 2700 },
-    { "name": "수정 동굴", "hp": 75, "reward": 16, "goalTiles": 9000, "coreHp": 12000 },
-    { "name": "발광 심층", "hp": 375, "reward": 64, "goalTiles": 17500, "coreHp": 54000 },
-    { "name": "열암 지층", "hp": 1900, "reward": 256, "goalTiles": 22000, "coreHp": 240000 },
-    { "name": "미지의 심연", "hp": 9500, "reward": 1000, "goalTiles": 34000, "coreHp": 1000000 }
+    { "name": "표층", "hp": 3, "reward": 1, "goalTiles": 1000, "coreHp": 1100 },
+    { "name": "암반대", "hp": 18, "reward": 4, "goalTiles": 9000, "coreHp": 8000 },
+    { "name": "수정 동굴", "hp": 110, "reward": 16, "goalTiles": 23000, "coreHp": 40000 },
+    { "name": "발광 심층", "hp": 650, "reward": 64, "goalTiles": 28000, "coreHp": 250000 },
+    { "name": "열암 지층", "hp": 3900, "reward": 256, "goalTiles": 29000, "coreHp": 1000000 },
+    { "name": "미지의 심연", "hp": 22000, "reward": 1000, "goalTiles": 29500, "coreHp": 1700000 }
   ]
 }

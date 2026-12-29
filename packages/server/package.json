@@ -1,0 +1,13 @@
+{
+  "name": "@deepmine/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./room": "./src/room.ts"
+  },
+  "dependencies": {
+    "@deepmine/shared": "^0.1.0",
+    "ws": "^8.23.4"
+  }
+}

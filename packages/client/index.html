@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DEEP MINE</title>
+<meta name="claude:search" content="DEEP MINE is a 2D pixel-art mining incremental game in Korean. The player flies a small drill pod with WASD, holds the mouse button to dig through earth, collects ore and buys drill upgrades. Warm brown underground, torch-lit tunnels, gold ore and teal crystals.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<div id="view"></div>
+<div id="hud" hidden>
+  <div class="box" id="bank"><div id="ore">0</div><div><span id="rate">초당 +0</span><span id="depth">깊이 0m</span></div></div>
+  <div class="box" id="crew"></div>
+  <aside class="box" id="shop"><h2>장비 강화 <kbd>E</kbd></h2><div id="cards"></div></aside>
+  <button class="box" id="shopTab">강화 <kbd>E</kbd></button>
+  <div id="hint" role="status"></div>
+  <pre id="dev" hidden></pre>
+</div>
+<form id="join" class="box">
+  <h1>DEEP MINE</h1>
+  <p id="intro"></p>
+  <label for="name">닉네임</label>
+  <input id="name" maxlength="10" autocomplete="nickname" placeholder="광부">
+  <button type="submit">채굴 시작</button>
+  <p id="error" role="alert"></p>
+</form>
+<div id="menu" class="box" hidden>
+  <h2>설정</h2>
+  <label for="volume">효과음</label><input id="volume" type="range" min="0" max="100">
+  <label for="quality">파편</label><select id="quality"><option value="0.25">적게</option><option value="0.6">보통</option><option value="1">많이</option></select>
+  <label for="shake">화면 흔들림</label><input id="shake" type="checkbox">
+  <button id="resume" type="button">계속하기</button>
+</div>
+<div id="lost" class="box" hidden><h2>연결이 끊겼어요</h2><p>서버가 켜져 있는지 확인하고 다시 들어와 주세요.</p><button type="button" id="reload">다시 접속</button></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

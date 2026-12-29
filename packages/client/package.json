@@ -1,0 +1,17 @@
+{
+  "name": "@deepmine/client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:solo": "vite build --mode solo --outDir dist-solo"
+  },
+  "dependencies": {
+    "@deepmine/server": "^0.1.0",
+    "@deepmine/shared": "^0.1.0",
+    "galmuri": "^2.40.3",
+    "pixi.js": "^8.24.0"
+  }
+}

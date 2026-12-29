@@ -1,6 +1,6 @@
 import type { Levels, UpgradeKey } from './balance.ts';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const MAX_PLAYERS = 4;
 export const NAME_MAX = 10;
 
@@ -11,9 +11,9 @@ export type ClientMsg =
   | { t: 'buy'; id: string; k: UpgradeKey }
   | { t: 'ping'; c: number };
 
-export interface PlayerView { id: number; name: string; slot: number; x: number; y: number; aim: number; mine: boolean; lv: Levels }
+export interface PlayerView { id: number; name: string; slot: number; x: number; y: number; aim: number; mine: boolean; st: number; lv: Levels }
 /** 광물 단위는 모두 1/1000 정수 */
-export interface SelfView { ack: number; x: number; y: number; ore: number; gain: number; mined: number; firstBuy: number }
+export interface SelfView { ack: number; x: number; y: number; vy: number; st: number; ore: number; gain: number; mined: number; firstBuy: number }
 /** [타일 번호, 부수기 전 종류, 마지막으로 부순 플레이어] */
 export type Broken = [number, number, number];
 /** [타일 번호, 남은 내구도 %] */

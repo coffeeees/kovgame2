@@ -35,13 +35,24 @@ export const tileHp = (t: number): number => LAYER.hp * kind(t).hp;
 /** 1/1000 광물 단위의 정수 보상 */
 export const tileReward = (t: number): number => Math.round(LAYER.reward * kind(t).reward * 1000);
 
-export const spawnPoint = (o: World, slot: number) => ({ x: Math.floor(o.w / 2) - 4.5 + slot * 3, y: SURFACE_Y - 1.5 });
+/** 지상 상점의 바닥(부술 수 없음)과 갱도 로프의 위치 */
+export const SHOP_W = 8;
+export const shopLeft = (o: World) => Math.floor(o.w / 2) + 1;
+export const ropeX = (o: World) => shopLeft(o) - 1;
+export const atShop = (o: World, p: { x: number; y: number }): boolean =>
+  p.x >= shopLeft(o) - 0.5 && p.x <= shopLeft(o) + SHOP_W + 0.5 && p.y < SURFACE_Y && p.y > SURFACE_Y - 4;
+
+export const spawnPoint = (o: World, slot: number) => ({ x: shopLeft(o) + 1.2 + slot * 1.8, y: SURFACE_Y - 0.5 });
 
 export function generateWorld(seed: number, w = 192, h = 120): World {
   const rand = rng(seed);
   const tiles = new Uint8Array(w * h);
   for (let y = SURFACE_Y; y < h; y++) tiles.fill(Tile.Rock, y * w, (y + 1) * w);
   const inside = (x: number, y: number) => x > 0 && x < w - 1 && y > SURFACE_Y && y < h - 1;
+
+  // 상점 바닥과, 로프가 내려가는 갱도 입구
+  for (let y = SURFACE_Y; y < SURFACE_Y + 2; y++) tiles.fill(Tile.Boundary, y * w + shopLeft({ w, h, tiles }), y * w + shopLeft({ w, h, tiles }) + SHOP_W);
+  for (let y = SURFACE_Y; y < SURFACE_Y + 3; y++) tiles.fill(Tile.Empty, y * w + ropeX({ w, h, tiles }) - 1, y * w + ropeX({ w, h, tiles }) + 1); // 두 칸이라 걸어서 건너뛰지 않는다
 
   // 뭉친 덩어리를 만든다: 이미 칠한 칸의 이웃으로 번진다
   const blob = (type: number, x: number, y: number, size: number): number => {

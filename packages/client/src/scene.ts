@@ -1,4 +1,4 @@
-import { REACH, SURFACE_Y, Tile, raycast, type Broken, type World } from '@deepmine/shared';
+import { REACH, SHOP_W, SURFACE_Y, Stance, Tile, raycast, ropeX, shopLeft, statsFor, tileAt, type Broken, type World } from '@deepmine/shared';
 import { Application, CanvasSource, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import type { Friend, Game, Input } from './game.ts';
 import { sound } from './audio.ts';
@@ -10,12 +10,14 @@ export const COLORS = [0xffb03a, 0x3fd0c0, 0xb48af0, 0xf0719a];
 const LIGHT = 4; // 타일 한 칸을 4×4 밝기 점으로
 const FONT = { fontFamily: 'G', fontSize: 24, fontWeight: '700', fill: 0xffffff, stroke: { color: 0x150c0a, width: 6 } } as const;
 
-/** 드릴 굴착기. 장비 레벨에 따라 드릴이 커진다. */
+/** 드릴을 든 광부. 장비 레벨에 따라 드릴이 커진다. */
 class Rig {
   readonly view = new Container();
   private arm = new Container();
   private bits: Graphics[] = [];
-  private flame = new Graphics();
+  private legs = new Graphics();
+  private walk = 0;
+  stance: number = Stance.Ground;
   private label: Text;
   private spin = 0;
   hitClock = 0;
@@ -41,19 +43,28 @@ class Rig {
       .rect(-1, -1, 1, 1).rect(1, -1, 1, 1).fill(line);
     this.label = new Text({ text: `P${slot + 1} ${name}`, style: { ...FONT, fontSize: 18, stroke: { color: 0x150c0a, width: 5 }, fill: mine ? 0xffffff : c } });
     this.label.anchor.set(0.5, 1);
-    this.view.addChild(this.flame, this.arm, body, this.label);
+    body.y = this.arm.y = -2;
+    this.view.addChild(this.legs, this.arm, body, this.label);
   }
 
-  update(dt: number, aim: number, mining: boolean, moving: boolean, power: number, area: number, zoom: number, t: number): void {
+  update(dt: number, aim: number, mining: boolean, moving: boolean, side: number, power: number, area: number, zoom: number, t: number): void {
     this.spin += dt * (mining ? 26 : 3);
     this.bits.forEach((b, i) => { b.visible = i === Math.floor(this.spin) % 3; });
     this.arm.rotation = aim;
     const jolt = mining ? Math.sin(t * 70) * 0.7 : 0;
-    this.arm.position.set(Math.cos(aim) * jolt, Math.sin(aim) * jolt);
+    this.arm.position.set(Math.cos(aim) * jolt, Math.sin(aim) * jolt - 2);
     this.arm.scale.set(1 + Math.min(0.45, power * 0.012) + area * 0.05, 1 + Math.min(0.5, power * 0.014) + area * 0.09);
-    this.flame.clear();
-    const h = (moving ? 4 : 2) + Math.floor(t * 12) % 2;
-    this.flame.rect(-4, 6, 2, h).rect(2, 6, 2, h).fill(0xff8a3c).rect(-4, 6, 2, 1).rect(2, 6, 2, 1).fill(0xffe06a);
+    // 걸을 때는 발을 번갈아 들고, 매달리면 손발로 벽이나 로프를 짚는다
+    this.walk = moving ? this.walk + dt * 11 : 0;
+    const f = Math.floor(this.walk) % 2, line = 0x1c1210, g = this.legs.clear();
+    if (this.stance === Stance.Cling) {
+      const d = side || 1, x = (n: number, w: number) => (d > 0 ? n : -n - w);
+      if (side) g.rect(x(4, 5), -6 - f * 2, 5, 3).rect(x(4, 5), 1 + f * 2, 5, 3).fill(line).rect(x(6, 2), -5 - f * 2, 2, 1).rect(x(6, 2), 2 + f * 2, 2, 1).fill(0xf2b98a);
+      else g.rect(-4, -12 - f, 3, 5).rect(1, -11 + f - 1, 3, 5).fill(line).rect(-3, -11 - f, 1, 2).rect(2, -11 + f, 1, 2).fill(0xf2b98a);
+    } else {
+      const air = this.stance === Stance.Air ? 1 : 0;
+      g.rect(-5, 3, 4, 3.4 - (moving && f ? 1.4 : 0) + air).rect(1, 3, 4, 3.4 - (moving && !f ? 1.4 : 0) + air).fill(line);
+    }
     this.label.scale.set(1 / zoom);
     this.label.position.set(0, -11);
   }
@@ -65,6 +76,7 @@ export class Scene {
   chunks = 0;
   private world = new Container();
   private tiles: TileLayer;
+  private rope = new Graphics();
   private rigs = new Map<number, Rig>();
   private rigLayer = new Container();
   private floats: { text: Text; life: number; vy: number }[] = [];
@@ -90,8 +102,9 @@ export class Scene {
     this.light = c.getContext('2d')!;
     this.lightTex = new Texture({ source: new CanvasSource({ resource: c, scaleMode: 'nearest' }) });
     this.lightSprite = new Sprite(this.lightTex);
-    this.world.addChild(sky(game.world), this.tiles.view, this.rigLayer, this.lightSprite, this.particles.view, this.cursor);
+    this.world.addChild(sky(game.world), this.tiles.view, this.rope, shop(game.world), this.rigLayer, this.lightSprite, this.particles.view, this.cursor);
     app.stage.addChild(this.world);
+    this.drawRope();
     for (let i = 0; i < 8; i++) {
       const text = new Text({ text: '', style: { ...FONT, fill: 0xffd95e, fontSize: 28 } });
       text.anchor.set(0.5); text.visible = false;
@@ -113,6 +126,7 @@ export class Scene {
   private tilesChanged(o: World, broken: Broken[], damaged: number[]): void {
     for (const i of damaged) this.tiles.touch(i, false);
     if (!broken.length) return;
+    if (broken.some(([i]) => i % o.w === ropeX(o))) this.drawRope();
     // 한꺼번에 많이 부서지면 타일당 파편을 줄여 총량을 묶는다
     const per = this.particles.amount(Math.min(9, 90 / broken.length));
     let mine = 0, gem = false;
@@ -130,6 +144,17 @@ export class Scene {
     sound.crack();
     if (gem) sound.crystal();
     this.trauma = Math.min(1, this.trauma + 0.12 + mine * 0.03 + (gem ? 0.25 : 0));
+  }
+
+  private drawRope(): void {
+    const o = this.game.world, x = ropeX(o) * PX, g = this.rope.clear();
+    for (let y = SURFACE_Y - 1; y < o.h; y++) {
+      if (tileAt(o, ropeX(o), y) !== Tile.Empty) continue;
+      g.rect(x + 6, y * PX, 4, PX).fill(0x2b1a12).rect(x + 7, y * PX, 2, PX).fill(0xc79a5b);
+      for (let k = 1; k < PX; k += 4) g.rect(x + 7, y * PX + k, 1, 2);
+      g.fill(0x8d6536);
+      g.rect(x + 5, y * PX + 7, 6, 3).fill(0x2b1a12).rect(x + 6, y * PX + 8, 4, 1).fill(0xe0b878);
+    }
   }
 
   private float(text: string, x: number, y: number): void {
@@ -191,13 +216,19 @@ export class Scene {
     const last = { x: rig.view.x / PX, y: rig.view.y / PX };
     rig.view.position.set(p.x * PX, p.y * PX);
     const moving = Math.hypot(p.x - last.x, p.y - last.y) > dt;
-    const { power, area, rate } = f.view.lv;
-    rig.update(dt, aim, mining, moving, power, area, this.zoom, this.time);
+    const { power, area } = f.view.lv, stance = me ? this.game.stance : f.view.st;
+    if (rig.stance === Stance.Air && stance === Stance.Ground)
+      for (let n = this.particles.amount(6); n > 0; n--) this.particles.add(p.x + rnd(0.35), p.y + 0.35, rnd(3), -Math.random() * 2, 0xb99a78, 2, 0.25, { g: 9 });
+    rig.stance = stance;
+    // 로프를 잡고 있지 않다면 어느 쪽 벽에 붙어 있는지 본다
+    const near = (d: number) => tileAt(o, Math.floor(p.x + d * 0.7), Math.floor(p.y)) !== Tile.Empty;
+    const side = near(1) ? 1 : near(-1) ? -1 : 0;
+    rig.update(dt, aim, mining, moving, side, power, area, this.zoom, this.time);
     // 스파크와 소리는 서버를 기다리지 않고 바로 낸다
     rig.hitClock = Math.max(0, rig.hitClock - dt);
-    const hit = mining && rig.hitClock <= 0 ? raycast(o, p, aim) : null;
+    const hit = mining && stance !== Stance.Air && rig.hitClock <= 0 ? raycast(o, p, aim) : null;
     if (!hit) return;
-    rig.hitClock = me ? 1 / this.game.stats.rate : 1 / (3 * 1.1 ** rate);
+    rig.hitClock = 1 / statsFor(f.view.lv).rate;
     if (me) sound.hit();
     const type = o.tiles[hit.ty * o.w + hit.tx], n = this.particles.amount(4 + area);
     for (let i = 0; i < n; i++) {
@@ -247,6 +278,34 @@ export class Scene {
     this.lightSprite.position.set(x0 * PX, y0 * PX);
     this.lightSprite.width = cols * PX; this.lightSprite.height = rows * PX;
   }
+}
+
+/** 지상 상점과 갱도 권양기 */
+function shop(o: World): Container {
+  const view = new Container(), g = new Graphics(), x = shopLeft(o) * PX, y = SURFACE_Y * PX, line = 0x1c1210;
+  const w = SHOP_W * PX, r = (a: number, b: number, c: number, d: number, col: number) => g.rect(x + a, y - b, c, d).fill(col);
+  // 벽과 진열대
+  r(10, 56, w - 20, 56, line); r(12, 54, w - 24, 54, 0x7a4e33);
+  for (let i = 0; i < 5; i++) r(12, 46 - i * 10, w - 24, 1, 0x5f3b27);
+  r(20, 42, 62, 26, line); r(22, 40, 58, 22, 0x33211a);
+  for (const [i, c] of [0xc6ced8, 0xffb03a, 0x60e2dc].entries()) { r(28 + i * 18, 34, 9, 10, line); r(29 + i * 18, 33, 7, 8, c); r(29 + i * 18, 33, 7, 2, 0xffffff); }
+  r(26, 24, 50, 2, 0x8f5c3b);
+  r(18, 17, 66, 17, line); r(20, 15, 62, 15, 0xa06a42); r(20, 15, 62, 3, 0xc98b58);
+  r(90, 34, 20, 34, line); r(92, 32, 16, 32, 0x4a2f22); r(104, 17, 2, 3, 0xffd95e);
+  // 차양
+  r(4, 66, w - 8, 15, line);
+  for (let i = 0; i < 10; i++) { r(6 + i * 11.6, 64, 11.6, 9, i % 2 ? 0xf4e4c4 : 0xd9503f); r(6 + i * 11.6, 55, 11.6, 3, i % 2 ? 0xcdb894 : 0xa8382c); }
+  // 간판
+  r(34, 88, 60, 23, line); r(36, 86, 56, 19, 0xffd95e); r(36, 69, 56, 2, 0xc9973a);
+  // 등불
+  r(6, 50, 6, 8, line); r(7, 49, 4, 6, 0xffe9a0);
+  // 권양기: 로프가 걸린 나무틀
+  const m = -PX;
+  r(m - 3, 44, 4, 44, line); r(m - 2, 43, 2, 43, 0x8f5c3b); r(m - 4, 46, 26, 6, line); r(m - 3, 45, 24, 4, 0xa06a42); r(m + 4, 42, 8, 9, line); r(m + 5, 41, 6, 6, 0x8a8f9c); r(m + 6, 34, 4, 20, 0x2b1a12); r(m + 7, 34, 2, 20, 0xc79a5b);
+  const sign = new Text({ text: '상점', style: { fontFamily: 'G', fontSize: 44, fontWeight: '700', fill: 0x2b1a12 } });
+  sign.anchor.set(0.5); sign.scale.set(0.33); sign.position.set(x + 64, y - 78);
+  view.addChild(g, sign);
+  return view;
 }
 
 const rnd = (n: number) => (Math.random() - 0.5) * 2 * n;

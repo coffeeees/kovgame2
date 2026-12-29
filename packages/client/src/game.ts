@@ -1,7 +1,7 @@
 // 서버 상태의 사본과 내 이동 예측. 그리기는 모른다.
 import {
-  TICK, UPGRADE_KEYS, balance, newLevels, statsFor, stepMove, upgradeCost,
-  type Broken, type PlayerView, type SelfView, type ServerMsg, type UpgradeKey, type Vec, type World,
+  Stance, TICK, UPGRADE_KEYS, atShop, balance, newLevels, statsFor, stepMove, upgradeCost,
+  type Body, type Broken, type PlayerView, type SelfView, type ServerMsg, type UpgradeKey, type Vec, type World,
 } from '@deepmine/shared';
 import type { Link } from './net.ts';
 
@@ -13,7 +13,7 @@ const INTERP_MS = 110; // 친구는 조금 늦게, 대신 부드럽게
 export class Game {
   readonly damaged = new Map<number, number>();
   readonly players = new Map<number, Friend>();
-  me: SelfView = { ack: 0, x: 0, y: 0, ore: 0, gain: 0, mined: 0, firstBuy: 0 };
+  me: SelfView = { ack: 0, x: 0, y: 0, vy: 0, st: Stance.Air, ore: 0, gain: 0, mined: 0, firstBuy: 0 };
   lv = newLevels();
   serverMs = 0;
   rtt = 0;
@@ -23,7 +23,7 @@ export class Game {
   onGain: (milli: number) => void = () => {};
   onBought: (k: UpgradeKey, ok: boolean) => void = () => {};
 
-  private base: Vec = { x: 0, y: 0 };
+  private base: Body = { x: 0, y: 0, vy: 0, st: Stance.Air };
   private offset: Vec = { x: 0, y: 0 };
   private pending: { seq: number; dx: number; dy: number }[] = [];
   private seq = 0;
@@ -50,6 +50,9 @@ export class Game {
     return this.lv[k] >= balance.upgrades[k].maxLevel ? null : upgradeCost(k, this.lv[k]);
   }
   canBuy(k: UpgradeKey): boolean { const c = this.cost(k); return c !== null && this.me.ore >= c * 1000; }
+  get atShop() { return atShop(this.world, this.pos); }
+  /** 내 자세(예측값) */
+  get stance() { return this.base.st; }
   get canBuyAny() { return UPGRADE_KEYS.some((k) => this.canBuy(k)); }
 
   buy(k: UpgradeKey): void {
@@ -85,7 +88,7 @@ export class Game {
     // 서버가 확인한 위치에서 아직 확인되지 않은 입력을 다시 적용한다
     const before = { ...this.base };
     this.me = m.me;
-    this.base = { x: m.me.x, y: m.me.y };
+    this.base = { x: m.me.x, y: m.me.y, vy: m.me.vy, st: m.me.st };
     this.pending = this.pending.filter((c) => c.seq > m.me.ack);
     const { speed } = this.stats;
     for (const c of this.pending) stepMove(this.world, this.base, c.dx, c.dy, speed, TICK);

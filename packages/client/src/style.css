@@ -27,7 +27,7 @@ h2 { font-size: 24px; }
 .up.can:hover { background: #7a5138; } .up:active { transform: translateY(2px); }
 .up.hit { animation: hit .35s; } @keyframes hit { 0% { background: var(--gold); } }
 #shopTab { position: absolute; right: 16px; top: 16px; padding: 10px 16px; pointer-events: auto; color: var(--ink); }
-#shopTab.can { background: var(--go); color: var(--line); }
+#shopTab.can { background: var(--go); color: var(--line); } #shopTab:disabled { cursor: default; }
 #hint { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); background: #150c0ae0; padding: 10px 20px; font-size: 20px; text-align: center; }
 #hint:empty { display: none; }
 #dev { position: absolute; left: 16px; bottom: 16px; font: 13px/1.5 ui-monospace, monospace; background: #000b; padding: 8px 12px; }

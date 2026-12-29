@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>DEEP MINE</title>
-<meta name="claude:search" content="DEEP MINE is a 2D pixel-art mining incremental game in Korean. The player flies a small drill pod with WASD, holds the mouse button to dig through earth, collects ore and buys drill upgrades. Warm brown underground, torch-lit tunnels, gold ore and teal crystals.">
+<meta name="claude:search" content="DEEP MINE is a 2D pixel-art mining incremental game in Korean. The player walks, falls and climbs walls with WASD, holds the mouse button to dig, collects ore, then climbs a rope back to the surface shop to buy drill upgrades. Warm brown underground, torch-lit tunnels, gold ore and teal crystals.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 </head>
 <body>
@@ -11,8 +11,8 @@
 <div id="hud" hidden>
   <div class="box" id="bank"><div id="ore">0</div><div><span id="rate">초당 +0</span><span id="depth">깊이 0m</span></div></div>
   <div class="box" id="crew"></div>
-  <aside class="box" id="shop"><h2>장비 강화 <kbd>E</kbd></h2><div id="cards"></div></aside>
-  <button class="box" id="shopTab">강화 <kbd>E</kbd></button>
+  <aside class="box" id="shop"><h2>장비 상점 <kbd>E</kbd></h2><div id="cards"></div></aside>
+  <button class="box" id="shopTab" type="button"></button>
   <div id="hint" role="status"></div>
   <pre id="dev" hidden></pre>
 </div>

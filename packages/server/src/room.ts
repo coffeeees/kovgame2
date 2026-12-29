@@ -1,6 +1,6 @@
 // 방 하나의 권위 있는 상태. 네트워크도 Node도 모르므로 브라우저 체험판에서도 그대로 돌아간다.
 import {
-  MAX_PLAYERS, NAME_MAX, PROTOCOL, TICK, Tile, generateWorld, isMineable, isUpgradeKey, mineTargets, newLevels, raycast,
+  MAX_PLAYERS, NAME_MAX, PROTOCOL, Stance, TICK, Tile, atShop, generateWorld, isMineable, isUpgradeKey, mineTargets, newLevels, raycast,
   spawnPoint, statsFor, stepMove, tileHp, tileReward, upgradeCost, balance,
   type Broken, type Damaged, type Levels, type ServerMsg, type UpgradeKey, type World,
 } from '@deepmine/shared';
@@ -8,7 +8,7 @@ import {
 interface Cmd { seq: number; dx: number; dy: number; aim: number; mine: boolean }
 interface Player {
   id: number; slot: number; name: string; send: (m: ServerMsg) => void;
-  x: number; y: number; aim: number; mine: boolean;
+  x: number; y: number; vy: number; st: number; aim: number; mine: boolean;
   queue: Cmd[]; lastSeq: number; ack: number; budget: number; lastInputTick: number;
   cooldown: number; ore: number; gain: number; lv: Levels;
   results: Map<string, { ok: boolean; k: UpgradeKey }>;
@@ -53,7 +53,7 @@ export class Room {
     while (used.has(slot)) slot++;
     const id = this.nextId++;
     this.players.set(id, {
-      id, slot, name: cleanName(m.name), send, ...spawnPoint(this.world, slot), aim: Math.PI / 2, mine: false,
+      id, slot, name: cleanName(m.name), send, ...spawnPoint(this.world, slot), vy: 0, st: Stance.Air, aim: Math.PI / 2, mine: false,
       queue: [], lastSeq: 0, ack: 0, budget: 1, lastInputTick: this.tickNo,
       cooldown: 0, ore: 0, gain: 0, lv: newLevels(), results: new Map(),
       joinTick: this.tickNo, mined: 0, firstBuy: 0,
@@ -87,7 +87,7 @@ export class Room {
     let r = p.results.get(id);
     if (!r) {
       const cost = upgradeCost(k, p.lv[k]) * 1000;
-      const ok = p.lv[k] < balance.upgrades[k].maxLevel && p.ore >= cost;
+      const ok = atShop(this.world, p) && p.lv[k] < balance.upgrades[k].maxLevel && p.ore >= cost;
       if (ok) {
         p.ore -= cost;
         p.lv[k]++;
@@ -123,7 +123,7 @@ export class Room {
 
   private mine(p: Player, s: { power: number; rate: number; area: number }): void {
     // 부동소수점 오차로 타격이 한 틱 밀리지 않게 여유를 둔다
-    if (p.cooldown > TICK / 2) return;
+    if (p.cooldown > TICK / 2 || p.st === Stance.Air) return; // 떨어지는 중에는 못 캔다
     const hit = raycast(this.world, p, p.aim);
     if (!hit) return;
     p.cooldown += 1 / s.rate;
@@ -169,12 +169,12 @@ export class Room {
 
   private broadcast(): void {
     const round = (v: number) => Math.round(v * 1000) / 1000;
-    const players = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, x: round(p.x), y: round(p.y), aim: round(p.aim), mine: p.mine, lv: p.lv }));
+    const players = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, x: round(p.x), y: round(p.y), aim: round(p.aim), mine: p.mine, st: p.st, lv: p.lv }));
     const damaged = [...this.touched].map((i) => this.damagedView(i));
     for (const p of this.players.values()) {
       p.send({
         t: 'snap', rev: this.rev, players, broken: this.broken, damaged, ms: round(this.lastMs),
-        me: { ack: p.ack, x: p.x, y: p.y, ore: p.ore, gain: p.gain, mined: p.mined, firstBuy: p.firstBuy },
+        me: { ack: p.ack, x: p.x, y: p.y, vy: p.vy, st: p.st, ore: p.ore, gain: p.gain, mined: p.mined, firstBuy: p.firstBuy },
       });
       p.gain = 0;
     }

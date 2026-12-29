@@ -68,7 +68,7 @@ async function play(link: Link, welcome: Extract<ServerMsg, { t: 'welcome' }>): 
   const scene = new Scene(app, game);
   scene.snapCamera();
 
-  const buy = (k: UpgradeKey) => { if (game.canBuy(k)) game.buy(k); else sound.deny(); };
+  const buy = (k: UpgradeKey) => { if (ui.open && game.canBuy(k)) game.buy(k); else sound.deny(); };
   const ui = new Ui(game, buy);
   const gained = game.onGain;
   game.onGain = (g) => { gained(g); ui.gained(g); };
@@ -86,7 +86,7 @@ async function play(link: Link, welcome: Extract<ServerMsg, { t: 'welcome' }>): 
     if (e.repeat) return;
     if (e.code === 'KeyE') ui.toggle();
     const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
-    if (n) buy(UPGRADE_KEYS[Number(n[1]) - 1]);
+    if (n && ui.open) buy(UPGRADE_KEYS[Number(n[1]) - 1]);
     if (/^Arrow|^Space$/.test(e.code)) e.preventDefault();
     keys.add(e.code);
   });

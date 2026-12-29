@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PROTOCOL, SURFACE_Y, Tile, tileReward, upgradeCost, type ServerMsg } from '@deepmine/shared';
+import { PROTOCOL, SURFACE_Y, Tile, tileHp, tileReward, upgradeCost, type ServerMsg } from '@deepmine/shared';
 import { Room, cleanName } from '../src/room.ts';
 
 type Snap = Extract<ServerMsg, { t: 'snap' }>;
@@ -35,9 +35,10 @@ test('T06: 셋이 같은 광석을 캐면 한 번만 부서지고, 보상 합계
   assert.equal(breaks.length, 1);
   const ore = ps.map((p) => p.p().ore);
   assert.equal(ore.reduce((a, b) => a + b), tileReward(Tile.Crystal));
-  // 내구도 7.5를 1, 1.22², 1.22³씩 두 바퀴 때린다. 마지막 타격은 남은 만큼만 기여로 친다.
-  const dealt = [2, 2 * 1.22 ** 2, 7.5 - 2 - 2 * 1.22 ** 2];
-  ore.forEach((v, n) => assert.ok(Math.abs(v - (tileReward(Tile.Crystal) * dealt[n]) / 7.5) < 2, `${ore}`));
+  // 순서대로 때리며, 마지막 타격은 남은 만큼만 기여로 친다
+  const hp = tileHp(Tile.Crystal), dealt = [0, 0, 0];
+  for (let left = hp, n = 0; left > 1e-9; n++) { const d = Math.min(left, 1.22 ** [0, 2, 3][n % 3]); dealt[n % 3] += d; left -= d; }
+  ore.forEach((v, n) => assert.ok(Math.abs(v - (tileReward(Tile.Crystal) * dealt[n]) / hp) < 2, `${ore}`));
 });
 
 test('T07: 다른 플레이어의 스냅샷과 새로 들어온 사람의 지형이 서버와 같다', () => {
@@ -46,7 +47,7 @@ test('T07: 다른 플레이어의 스냅샷과 새로 들어온 사람의 지형
   const w0 = b.got[0] as Extract<ServerMsg, { t: 'welcome' }>;
   const tiles = Uint8Array.from(atob(w0.tiles), (c) => c.charCodeAt(0));
   a.p().lv.area = 7; a.p().lv.power = 20;
-  for (let t = 0; t < 400; t++) { a.send({ mine: true, dy: 1, dx: t % 80 < 40 ? 1 : -1 }); room.tick(); }
+  for (let t = 0; t < 400; t++) { a.send({ mine: true }); if (t === 0) a.p().x = 40; room.tick(); }
   for (const s of b.snaps()) for (const [i] of s.broken) tiles[i] = 0;
   assert.ok(a.p().mined > 100);
   assert.deepEqual(tiles, room.world.tiles);
@@ -67,6 +68,25 @@ test('T08/T09: 구매는 산 사람만 바꾸고, 부족하면 거절, 같은 �
   assert.equal(a.p().lv.power, 2);
   assert.equal(a.p().ore, 0);
   assert.deepEqual(b.p().lv, { power: 0, rate: 0, area: 0, speed: 0 });
+});
+
+test('상점 밖에서는 살 수 없다', () => {
+  const room = new Room(3);
+  const a = join(room);
+  a.p().ore = 1e9; a.p().x = 20;
+  a.raw({ t: 'buy', id: 'far', k: 'power' });
+  assert.equal(a.p().lv.power, 0);
+});
+
+test('떨어지는 동안에는 캐지 못한다', () => {
+  const room = new Room(3);
+  const a = join(room);
+  Object.assign(a.p(), { x: 40.5, y: 1 });
+  a.p().lv.power = 40;
+  for (let t = 0; t < 7; t++) { a.send({ mine: true }); room.tick(); }
+  assert.ok(a.p().y > 1.5 && a.p().mined === 0);
+  for (let t = 0; t < 40; t++) { a.send({ mine: true }); room.tick(); }
+  assert.ok(a.p().mined > 0);
 });
 
 test('최대 레벨을 넘겨 살 수 없다', () => {

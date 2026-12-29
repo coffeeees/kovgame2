@@ -29,9 +29,10 @@ function join(link: Link, name: string): Promise<Extract<ServerMsg, { t: 'welcom
   });
 }
 
-$('join').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const button = $('join').querySelector('button')!;
+// 폼 전송이 막힌 프레임에서도 시작할 수 있게 버튼과 Enter를 직접 받는다
+nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('start').click(); });
+$('start').addEventListener('click', async () => {
+  const button = $<HTMLButtonElement>('start');
   button.disabled = true;
   $('error').textContent = '';
   startAudio();

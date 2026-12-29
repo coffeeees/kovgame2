@@ -16,14 +16,14 @@
   <div id="hint" role="status"></div>
   <pre id="dev" hidden></pre>
 </div>
-<form id="join" class="box">
+<div id="join" class="box">
   <h1>DEEP MINE</h1>
   <p id="intro"></p>
   <label for="name">닉네임</label>
   <input id="name" maxlength="10" autocomplete="nickname" placeholder="광부">
-  <button type="submit">채굴 시작</button>
+  <button type="button" id="start">채굴 시작</button>
   <p id="error" role="alert"></p>
-</form>
+</div>
 <div id="menu" class="box" hidden>
   <h2>설정</h2>
   <label for="volume">효과음</label><input id="volume" type="range" min="0" max="100">
